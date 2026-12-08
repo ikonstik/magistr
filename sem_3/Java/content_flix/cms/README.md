@@ -20,3 +20,5 @@ docker compose down
 ```
 
 Сценарии и схемы: [docs](docs/README.md).
+
+Системный дизайн: [docs/system-design.md](docs/system-design.md).
