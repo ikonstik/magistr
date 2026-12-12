@@ -1,0 +1,46 @@
+name: Content Flix CI
+
+on:
+  push:
+    paths:
+      - "sem_3/Java/content_flix/**"
+      - ".github/workflows/content-flix-ci.yml"
+  pull_request:
+    paths:
+      - "sem_3/Java/content_flix/**"
+      - ".github/workflows/content-flix-ci.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: sem_3/Java/content_flix/cms
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Build and test
+        run: chmod +x gradlew && ./gradlew build --no-daemon
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: content-flix-test-report
+          path: sem_3/Java/content_flix/cms/build/reports/tests/test
+
+      - name: Upload jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: content-flix-jar
+          path: sem_3/Java/content_flix/cms/build/libs/*.jar
+          if-no-files-found: error
