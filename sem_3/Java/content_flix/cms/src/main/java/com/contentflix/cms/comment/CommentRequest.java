@@ -10,6 +10,6 @@ public record CommentRequest(
 		@NotNull Long contentId,
 		@NotNull ContentType contentType,
 		@NotBlank @Size(max = 2000) String text,
-		Map<String, Object> metadata
+		@ValidCommentMetadata Map<String, Object> metadata
 ) {
 }

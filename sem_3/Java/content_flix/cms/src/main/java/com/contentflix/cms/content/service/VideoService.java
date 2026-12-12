@@ -1,10 +1,12 @@
 package com.contentflix.cms.content.service;
 
-import java.util.List;
-
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.contentflix.cms.comment.CommentRemoval;
+import com.contentflix.cms.comment.ContentType;
 import com.contentflix.cms.content.entity.Video;
 import com.contentflix.cms.content.entity.VideoEpisode;
 import com.contentflix.cms.content.repos.VideoEpisodeRepository;
@@ -19,11 +21,17 @@ public class VideoService {
 	private final VideoRepository videoRepository;
 	private final VideoEpisodeRepository videoEpisodeRepository;
 	private final CurrentUser currentUser;
+	private final CommentRemoval commentRemoval;
 
-	public VideoService(VideoRepository videoRepository, VideoEpisodeRepository episodes, CurrentUser currentUser) {
+	public VideoService(
+			VideoRepository videoRepository,
+			VideoEpisodeRepository episodes,
+			CurrentUser currentUser,
+			CommentRemoval commentRemoval) {
 		this.videoRepository = videoRepository;
 		this.videoEpisodeRepository = episodes;
 		this.currentUser = currentUser;
+		this.commentRemoval = commentRemoval;
 	}
 
 	@Transactional
@@ -41,17 +49,17 @@ public class VideoService {
 		return get(id).getOwner().getId();
 	}
 
-	public List<Video> all() {
-		return videoRepository.findAll();
+	public Page<Video> all(Pageable pageable) {
+		return videoRepository.findAll(pageable);
 	}
 
-	public List<Video> byAuthor(String author) {
-		return videoRepository.findByAuthor(author);
+	public Page<Video> byAuthor(String author, Pageable pageable) {
+		return videoRepository.findByAuthor(author, pageable);
 	}
 
-	public List<VideoEpisode> episodes(Long videoId) {
+	public Page<VideoEpisode> episodes(Long videoId, Pageable pageable) {
 		get(videoId);
-		return videoEpisodeRepository.findByVideoIdOrderByEpisodeNumberAsc(videoId);
+		return videoEpisodeRepository.findByVideoId(videoId, pageable);
 	}
 
 	@Transactional
@@ -66,17 +74,19 @@ public class VideoService {
 	}
 
 	@Transactional
-	public Video addEpisode(Long videoId, VideoEpisode episode) {
+	public VideoEpisode addEpisode(Long videoId, VideoEpisode episode) {
 		Video video = get(videoId);
 		requireOwner(video.getOwner());
 		video.addEpisode(episode);
-		return videoRepository.save(video);
+		videoRepository.save(video);
+		return episode;
 	}
 
 	@Transactional
 	public void delete(Long id) {
 		Video video = get(id);
 		requireOwner(video.getOwner());
+		commentRemoval.deleteForContent(id, ContentType.VIDEO);
 		videoRepository.delete(video);
 	}
 

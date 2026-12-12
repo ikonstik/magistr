@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Transient;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
 
@@ -22,6 +23,7 @@ public class Comment {
 	private String authorUsername;
 	private String text;
 	private Instant createdAt;
+	@Transient
 	private List<Reply> replies = new ArrayList<>();
 	private Map<String, Object> metadata = new HashMap<>();
 

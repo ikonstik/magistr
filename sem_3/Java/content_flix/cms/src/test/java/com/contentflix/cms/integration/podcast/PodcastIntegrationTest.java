@@ -47,7 +47,7 @@ class PodcastIntegrationTest extends IntegrationTestSupport {
 				.andExpect(status().isCreated());
 		mockMvc.perform(get("/api/podcasts/" + id + "/episodes"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].title").value("Вступление"));
+				.andExpect(jsonPath("$.content[0].title").value("Вступление"));
 		mockMvc.perform(get("/api/podcasts/" + id))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.audioUrl").value("https://example.com/audio.mp3"));

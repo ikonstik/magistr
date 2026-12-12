@@ -1,9 +1,9 @@
 package com.contentflix.cms.content.controller;
 
-import java.util.List;
-
 import jakarta.validation.Valid;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,8 +16,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.contentflix.cms.content.entity.AudioEpisode;
-import com.contentflix.cms.content.entity.Podcast;
+import com.contentflix.cms.common.PageResponse;
+import com.contentflix.cms.common.Pages;
+import com.contentflix.cms.content.dto.EpisodeRequest;
+import com.contentflix.cms.content.dto.EpisodeResponse;
+import com.contentflix.cms.content.dto.PodcastRequest;
+import com.contentflix.cms.content.dto.PodcastResponse;
 import com.contentflix.cms.content.service.PodcastService;
 
 @RestController
@@ -32,26 +36,30 @@ public class PodcastController {
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	public Podcast create(@Valid @RequestBody Podcast podcast) {
-		return podcastService.create(podcast);
+	public PodcastResponse create(@Valid @RequestBody PodcastRequest request) {
+		return PodcastResponse.from(podcastService.create(request.toEntity()));
 	}
 
 	@GetMapping("/{id}")
-	public Podcast get(@PathVariable Long id) {
-		return podcastService.get(id);
+	public PodcastResponse get(@PathVariable Long id) {
+		return PodcastResponse.from(podcastService.get(id));
 	}
 
 	@GetMapping
-	public List<Podcast> all(@RequestParam(required = false) String author) {
+	public PageResponse<PodcastResponse> all(
+			@RequestParam(required = false) String author,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size) {
+		Pageable pageable = Pages.of(page, size, Sort.by("id"));
 		if (author == null || author.isBlank()) {
-			return podcastService.all();
+			return Pages.map(podcastService.all(pageable), PodcastResponse::from);
 		}
-		return podcastService.byAuthor(author);
+		return Pages.map(podcastService.byAuthor(author, pageable), PodcastResponse::from);
 	}
 
 	@PutMapping("/{id}")
-	public Podcast update(@PathVariable Long id, @Valid @RequestBody Podcast podcast) {
-		return podcastService.update(id, podcast);
+	public PodcastResponse update(@PathVariable Long id, @Valid @RequestBody PodcastRequest request) {
+		return PodcastResponse.from(podcastService.update(id, request.toEntity()));
 	}
 
 	@DeleteMapping("/{id}")
@@ -61,15 +69,18 @@ public class PodcastController {
 	}
 
 	@GetMapping("/{id}/episodes")
-	public List<AudioEpisode> episodes(@PathVariable Long id) {
-		return podcastService.episodes(id);
+	public PageResponse<EpisodeResponse> episodes(
+			@PathVariable Long id,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size) {
+		Pageable pageable = Pages.of(page, size, Sort.by("episodeNumber"));
+		return Pages.map(podcastService.episodes(id, pageable), EpisodeResponse::from);
 	}
 
 	@PostMapping("/{id}/episodes")
 	@ResponseStatus(HttpStatus.CREATED)
-	public AudioEpisode addEpisode(@PathVariable Long id, @Valid @RequestBody AudioEpisode episode) {
-		podcastService.addEpisode(id, episode);
-		return episode;
+	public EpisodeResponse addEpisode(@PathVariable Long id, @Valid @RequestBody EpisodeRequest request) {
+		return EpisodeResponse.from(podcastService.addEpisode(id, request.toAudioEpisode()));
 	}
 
 }

@@ -44,7 +44,7 @@ API: http://localhost:8080. Swagger: http://localhost:8080/swagger-ui.html.
 }
 ```
 
-`GET /api/articles` — все статьи. `GET /api/articles?author=Анна` — по подписи. `GET /api/articles/{id}` — одна статья. Нет записи — `404`.
+`GET /api/articles` — страница статей. `GET /api/articles?author=Анна` — та же страница, только с этой подписью. `GET /api/articles/{id}` — одна статья. Нет записи — `404`.
 
 `PUT /api/articles/{id}` меняет заголовок, текст, подпись и дату. Тело такое же, как при создании. `DELETE /api/articles/{id}` возвращает `204`.
 

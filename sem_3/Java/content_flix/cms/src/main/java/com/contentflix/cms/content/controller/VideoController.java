@@ -1,9 +1,9 @@
 package com.contentflix.cms.content.controller;
 
-import java.util.List;
-
 import jakarta.validation.Valid;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,8 +16,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.contentflix.cms.content.entity.Video;
-import com.contentflix.cms.content.entity.VideoEpisode;
+import com.contentflix.cms.common.PageResponse;
+import com.contentflix.cms.common.Pages;
+import com.contentflix.cms.content.dto.EpisodeRequest;
+import com.contentflix.cms.content.dto.EpisodeResponse;
+import com.contentflix.cms.content.dto.VideoRequest;
+import com.contentflix.cms.content.dto.VideoResponse;
 import com.contentflix.cms.content.service.VideoService;
 
 @RestController
@@ -32,26 +36,30 @@ public class VideoController {
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	public Video create(@Valid @RequestBody Video video) {
-		return videoService.create(video);
+	public VideoResponse create(@Valid @RequestBody VideoRequest request) {
+		return VideoResponse.from(videoService.create(request.toEntity()));
 	}
 
 	@GetMapping("/{id}")
-	public Video get(@PathVariable Long id) {
-		return videoService.get(id);
+	public VideoResponse get(@PathVariable Long id) {
+		return VideoResponse.from(videoService.get(id));
 	}
 
 	@GetMapping
-	public List<Video> all(@RequestParam(required = false) String author) {
+	public PageResponse<VideoResponse> all(
+			@RequestParam(required = false) String author,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size) {
+		Pageable pageable = Pages.of(page, size, Sort.by("id"));
 		if (author == null || author.isBlank()) {
-			return videoService.all();
+			return Pages.map(videoService.all(pageable), VideoResponse::from);
 		}
-		return videoService.byAuthor(author);
+		return Pages.map(videoService.byAuthor(author, pageable), VideoResponse::from);
 	}
 
 	@PutMapping("/{id}")
-	public Video update(@PathVariable Long id, @Valid @RequestBody Video video) {
-		return videoService.update(id, video);
+	public VideoResponse update(@PathVariable Long id, @Valid @RequestBody VideoRequest request) {
+		return VideoResponse.from(videoService.update(id, request.toEntity()));
 	}
 
 	@DeleteMapping("/{id}")
@@ -61,15 +69,18 @@ public class VideoController {
 	}
 
 	@GetMapping("/{id}/episodes")
-	public List<VideoEpisode> episodes(@PathVariable Long id) {
-		return videoService.episodes(id);
+	public PageResponse<EpisodeResponse> episodes(
+			@PathVariable Long id,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size) {
+		Pageable pageable = Pages.of(page, size, Sort.by("episodeNumber"));
+		return Pages.map(videoService.episodes(id, pageable), EpisodeResponse::from);
 	}
 
 	@PostMapping("/{id}/episodes")
 	@ResponseStatus(HttpStatus.CREATED)
-	public VideoEpisode addEpisode(@PathVariable Long id, @Valid @RequestBody VideoEpisode episode) {
-		videoService.addEpisode(id, episode);
-		return episode;
+	public EpisodeResponse addEpisode(@PathVariable Long id, @Valid @RequestBody EpisodeRequest request) {
+		return EpisodeResponse.from(videoService.addEpisode(id, request.toVideoEpisode()));
 	}
 
 }

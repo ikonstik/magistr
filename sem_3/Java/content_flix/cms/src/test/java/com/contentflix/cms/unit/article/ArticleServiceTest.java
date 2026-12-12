@@ -3,6 +3,8 @@ package com.contentflix.cms.unit.article;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -12,9 +14,15 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.contentflix.cms.comment.CommentRemoval;
+import com.contentflix.cms.comment.ContentType;
 import com.contentflix.cms.content.entity.Article;
 import com.contentflix.cms.content.repos.ArticleRepository;
 import com.contentflix.cms.content.service.ArticleService;
@@ -33,6 +41,9 @@ class ArticleServiceTest {
 	private CurrentUser currentUser;
 
 	@Mock
+	private CommentRemoval commentRemoval;
+
+	@Mock
 	private UserAccount owner;
 
 	@Mock
@@ -42,7 +53,7 @@ class ArticleServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		articleService = new ArticleService(articles, currentUser);
+		articleService = new ArticleService(articles, currentUser, commentRemoval);
 	}
 
 	@Test
@@ -94,9 +105,11 @@ class ArticleServiceTest {
 
 	@Test
 	void byAuthorReadsRepository() {
-		when(articles.findByAuthor("Анна")).thenReturn(java.util.List.of(article("Заметка")));
+		Pageable pageable = PageRequest.of(0, 20);
+		when(articles.findByAuthor("Анна", pageable))
+				.thenReturn(new PageImpl<>(java.util.List.of(article("Заметка")), pageable, 1));
 
-		assertEquals(1, articleService.byAuthor("Анна").size());
+		assertEquals(1, articleService.byAuthor("Анна", pageable).getContent().size());
 	}
 
 	@Test
@@ -109,7 +122,24 @@ class ArticleServiceTest {
 
 		articleService.delete(1L);
 
-		verify(articles).delete(existing);
+		InOrder order = inOrder(commentRemoval, articles);
+		order.verify(commentRemoval).deleteForContent(1L, ContentType.ARTICLE);
+		order.verify(articles).delete(existing);
+	}
+
+	@Test
+	void deleteRejectsAnotherUserWithoutTouchingComments() {
+		Article existing = article("Чужая");
+		existing.setOwner(owner);
+		when(articles.findById(1L)).thenReturn(Optional.of(existing));
+		when(owner.getId()).thenReturn(1L);
+		when(other.getId()).thenReturn(2L);
+		when(currentUser.require()).thenReturn(other);
+
+		assertThrows(ContentAccessDeniedException.class, () -> articleService.delete(1L));
+
+		verify(commentRemoval, never()).deleteForContent(1L, ContentType.ARTICLE);
+		verify(articles, never()).delete(existing);
 	}
 
 	private Article article(String title) {

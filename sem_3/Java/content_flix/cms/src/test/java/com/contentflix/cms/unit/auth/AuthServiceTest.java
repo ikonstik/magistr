@@ -13,14 +13,11 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-import com.contentflix.cms.user.RevokedToken;
-import com.contentflix.cms.user.RevokedTokenRepository;
 import com.contentflix.cms.user.dto.LoginRequest;
 import com.contentflix.cms.user.dto.RegisterRequest;
 import com.contentflix.cms.user.entity.Role;
@@ -30,6 +27,7 @@ import com.contentflix.cms.user.service.AuthService;
 import com.contentflix.cms.user.service.InvalidCredentialsException;
 import com.contentflix.cms.user.service.JwtService;
 import com.contentflix.cms.user.service.RegistrationConflictException;
+import com.contentflix.cms.user.service.TokenRevocation;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -44,13 +42,13 @@ class AuthServiceTest {
 	private JwtService jwtService;
 
 	@Mock
-	private RevokedTokenRepository revokedTokens;
+	private TokenRevocation revocation;
 
 	private AuthService authService;
 
 	@BeforeEach
 	void setUp() {
-		authService = new AuthService(users, passwordEncoder, jwtService, revokedTokens);
+		authService = new AuthService(users, passwordEncoder, jwtService, revocation);
 	}
 
 	@Test
@@ -108,24 +106,12 @@ class AuthServiceTest {
 	}
 
 	@Test
-	void logoutStoresTokenId() {
+	void logoutRevokesTokenUntilItExpires() {
 		Jwt token = jwt("jti-1");
-		when(revokedTokens.existsById("jti-1")).thenReturn(false);
 
 		authService.logout(token);
 
-		ArgumentCaptor<RevokedToken> saved = ArgumentCaptor.forClass(RevokedToken.class);
-		verify(revokedTokens).save(saved.capture());
-		assertEquals("jti-1", saved.getValue().getId());
-	}
-
-	@Test
-	void logoutSkipsTokenThatIsAlreadyRevoked() {
-		when(revokedTokens.existsById("jti-1")).thenReturn(true);
-
-		authService.logout(jwt("jti-1"));
-
-		verify(revokedTokens, never()).save(any());
+		verify(revocation).revoke("jti-1", token.getExpiresAt());
 	}
 
 	private RegisterRequest request(String username, String email) {

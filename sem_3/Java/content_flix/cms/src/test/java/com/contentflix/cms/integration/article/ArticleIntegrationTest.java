@@ -47,7 +47,9 @@ class ArticleIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.text").value("Текст статьи"));
 		mockMvc.perform(get("/api/articles").param("author", author))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$", hasSize(1)));
+				.andExpect(jsonPath("$.content", hasSize(1)))
+				.andExpect(jsonPath("$.page").value(0))
+				.andExpect(jsonPath("$.totalElements").value(1));
 		mockMvc.perform(post("/api/articles")
 						.contentType(MediaType.APPLICATION_JSON)
 						.content(articleJson("Без токена")))

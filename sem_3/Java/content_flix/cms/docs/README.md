@@ -6,3 +6,4 @@
 - [Тестовые данные](test_data.md)
 - [Схема базы данных](database.md)
 - [Архитектура](architecture.md)
+- [Изменения по замечаниям](feedback-rework.md)

@@ -16,6 +16,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import com.jayway.jsonpath.JsonPath;
 
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.mongodb.MongoDBContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -46,7 +47,9 @@ public abstract class IntegrationTestSupport {
 					"spring.data.mongodb.uri", mongoUri,
 					"spring.mongodb.uri", mongoUri,
 					"cms.jwt.secret", "test-secret-key-must-be-32-bytes",
-					"cms.auth.rate-limit.requests", "1000");
+					"cms.auth.rate-limit.requests", "1000",
+					"spring.data.redis.host", redis.getHost(),
+					"spring.data.redis.port", String.valueOf(redis.getMappedPort(6379)));
 			context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("testcontainers", properties));
 		}
 
@@ -56,9 +59,12 @@ public abstract class IntegrationTestSupport {
 
 	static MongoDBContainer mongo = new MongoDBContainer("mongo:7");
 
+	static GenericContainer<?> redis = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
+
 	static {
 		postgres.start();
 		mongo.start();
+		redis.start();
 	}
 
 	public static void registerContainers(DynamicPropertyRegistry registry) {
@@ -69,6 +75,8 @@ public abstract class IntegrationTestSupport {
 		registry.add("spring.mongodb.uri", mongo::getReplicaSetUrl);
 		registry.add("cms.jwt.secret", () -> "test-secret-key-must-be-32-bytes");
 		registry.add("cms.auth.rate-limit.requests", () -> "1000");
+		registry.add("spring.data.redis.host", redis::getHost);
+		registry.add("spring.data.redis.port", () -> String.valueOf(redis.getMappedPort(6379)));
 	}
 
 	@Autowired

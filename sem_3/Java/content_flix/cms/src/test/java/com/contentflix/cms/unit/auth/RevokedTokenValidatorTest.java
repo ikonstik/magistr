@@ -12,27 +12,27 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-import com.contentflix.cms.user.RevokedTokenRepository;
 import com.contentflix.cms.user.service.RevokedTokenValidator;
+import com.contentflix.cms.user.service.TokenRevocation;
 
 @ExtendWith(MockitoExtension.class)
 class RevokedTokenValidatorTest {
 
 	@Mock
-	private RevokedTokenRepository revokedTokens;
+	private TokenRevocation revocation;
 
 	@Test
 	void acceptsTokenThatIsNotRevoked() {
-		when(revokedTokens.existsById("jti-1")).thenReturn(false);
-		RevokedTokenValidator validator = new RevokedTokenValidator(revokedTokens);
+		when(revocation.isRevoked("jti-1")).thenReturn(false);
+		RevokedTokenValidator validator = new RevokedTokenValidator(revocation);
 
 		assertFalse(validator.validate(jwt("jti-1")).hasErrors());
 	}
 
 	@Test
 	void rejectsRevokedToken() {
-		when(revokedTokens.existsById("jti-1")).thenReturn(true);
-		RevokedTokenValidator validator = new RevokedTokenValidator(revokedTokens);
+		when(revocation.isRevoked("jti-1")).thenReturn(true);
+		RevokedTokenValidator validator = new RevokedTokenValidator(revocation);
 
 		assertTrue(validator.validate(jwt("jti-1")).hasErrors());
 	}

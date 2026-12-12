@@ -2,16 +2,23 @@ package com.contentflix.cms.unit.video;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
+import org.springframework.data.domain.PageRequest;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.contentflix.cms.comment.CommentRemoval;
+import com.contentflix.cms.comment.ContentType;
 import com.contentflix.cms.content.entity.Video;
 import com.contentflix.cms.content.entity.VideoEpisode;
 import com.contentflix.cms.content.repos.VideoEpisodeRepository;
@@ -35,6 +42,9 @@ class VideoServiceTest {
 	private CurrentUser currentUser;
 
 	@Mock
+	private CommentRemoval commentRemoval;
+
+	@Mock
 	private UserAccount owner;
 
 	@Mock
@@ -44,7 +54,7 @@ class VideoServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		videoService = new VideoService(videos, episodes, currentUser);
+		videoService = new VideoService(videos, episodes, currentUser, commentRemoval);
 	}
 
 	@Test
@@ -75,10 +85,25 @@ class VideoServiceTest {
 	}
 
 	@Test
+	void deleteRemovesCommentsBeforeVideo() {
+		Video existing = video();
+		existing.setOwner(owner);
+		when(videos.findById(1L)).thenReturn(Optional.of(existing));
+		when(owner.getId()).thenReturn(1L);
+		when(currentUser.require()).thenReturn(owner);
+
+		videoService.delete(1L);
+
+		InOrder order = inOrder(commentRemoval, videos);
+		order.verify(commentRemoval).deleteForContent(1L, ContentType.VIDEO);
+		order.verify(videos).delete(existing);
+	}
+
+	@Test
 	void episodesThrowsWhenVideoIsMissing() {
 		when(videos.findById(4L)).thenReturn(Optional.empty());
 
-		assertThrows(ContentNotFoundException.class, () -> videoService.episodes(4L));
+		assertThrows(ContentNotFoundException.class, () -> videoService.episodes(4L, PageRequest.of(0, 20)));
 	}
 
 	@Test

@@ -9,6 +9,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import com.contentflix.cms.comment.InvalidCommentMetadataException;
+import com.contentflix.cms.common.InvalidPageRequestException;
 import com.contentflix.cms.content.service.ContentAccessDeniedException;
 import com.contentflix.cms.content.service.ContentNotFoundException;
 
@@ -25,6 +27,16 @@ public class ContentExceptionHandler {
 	public ResponseEntity<Map<String, String>> forbidden(ContentAccessDeniedException exception) {
 		return ResponseEntity.status(HttpStatus.FORBIDDEN)
 				.body(Map.of("message", exception.getMessage()));
+	}
+
+	@ExceptionHandler(InvalidPageRequestException.class)
+	public ResponseEntity<Map<String, String>> invalidPage(InvalidPageRequestException exception) {
+		return ResponseEntity.badRequest().body(Map.of("message", exception.getMessage()));
+	}
+
+	@ExceptionHandler(InvalidCommentMetadataException.class)
+	public ResponseEntity<Map<String, String>> invalidMetadata(InvalidCommentMetadataException exception) {
+		return ResponseEntity.badRequest().body(Map.of("message", exception.getMessage()));
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)

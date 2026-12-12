@@ -5,8 +5,6 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.contentflix.cms.user.RevokedToken;
-import com.contentflix.cms.user.RevokedTokenRepository;
 import com.contentflix.cms.user.dto.LoginRequest;
 import com.contentflix.cms.user.dto.LoginResponse;
 import com.contentflix.cms.user.dto.RegisterRequest;
@@ -21,17 +19,17 @@ public class AuthService {
 	private final UserRepository users;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtService jwtService;
-	private final RevokedTokenRepository revokedTokens;
+	private final TokenRevocation revocation;
 
 	public AuthService(
 			UserRepository users,
 			PasswordEncoder passwordEncoder,
 			JwtService jwtService,
-			RevokedTokenRepository revokedTokens) {
+			TokenRevocation revocation) {
 		this.users = users;
 		this.passwordEncoder = passwordEncoder;
 		this.jwtService = jwtService;
-		this.revokedTokens = revokedTokens;
+		this.revocation = revocation;
 	}
 
 	@Transactional
@@ -58,14 +56,7 @@ public class AuthService {
 	}
 
 	public void logout(Jwt token) {
-		String tokenId = token.getId();
-		if (tokenId == null || revokedTokens.existsById(tokenId)) {
-			return;
-		}
-		RevokedToken revokedToken = new RevokedToken();
-		revokedToken.setId(tokenId);
-		revokedToken.setExpiresAt(token.getExpiresAt());
-		revokedTokens.save(revokedToken);
+		revocation.revoke(token.getId(), token.getExpiresAt());
 	}
 
 }

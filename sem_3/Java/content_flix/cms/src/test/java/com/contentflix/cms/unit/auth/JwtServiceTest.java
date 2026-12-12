@@ -29,6 +29,7 @@ class JwtServiceTest {
 		JwtEncoder encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
 		JwtService jwtService = new JwtService(encoder, Duration.ofHours(2));
 		UserAccount user = new UserAccount();
+		user.setId(7L);
 		user.setUsername("anna");
 		user.setRole(Role.USER);
 
@@ -36,6 +37,7 @@ class JwtServiceTest {
 		Jwt jwt = NimbusJwtDecoder.withSecretKey(key).build().decode(token);
 
 		assertEquals("anna", jwt.getSubject());
+		assertEquals(7L, ((Number) jwt.getClaim("uid")).longValue());
 		assertEquals("USER", jwt.getClaimAsString("role"));
 		assertNotNull(jwt.getId());
 		assertNotNull(jwt.getExpiresAt());

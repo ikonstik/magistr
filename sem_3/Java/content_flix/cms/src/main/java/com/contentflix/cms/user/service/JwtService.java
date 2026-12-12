@@ -27,11 +27,15 @@ public class JwtService {
 
 	public String createToken(UserAccount user) {
 		Instant now = Instant.now();
+		if (user.getId() == null) {
+			throw new IllegalStateException("User id is required");
+		}
 		JwtClaimsSet claims = JwtClaimsSet.builder()
 				.id(UUID.randomUUID().toString())
 				.subject(user.getUsername())
 				.issuedAt(now)
 				.expiresAt(now.plus(expiration))
+				.claim("uid", user.getId())
 				.claim("role", user.getRole().name())
 				.build();
 		JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();

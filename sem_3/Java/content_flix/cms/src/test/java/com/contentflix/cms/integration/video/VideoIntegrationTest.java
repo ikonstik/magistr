@@ -52,10 +52,11 @@ class VideoIntegrationTest extends IntegrationTestSupport {
 				.andExpect(jsonPath("$.episodeNumber").value(1));
 		mockMvc.perform(get("/api/videos/" + id + "/episodes"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[0].title").value("Начало"));
+				.andExpect(jsonPath("$.content[0].title").value("Начало"));
 		mockMvc.perform(get("/api/videos").param("author", author))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$", hasSize(1)));
+				.andExpect(jsonPath("$.content", hasSize(1)))
+				.andExpect(jsonPath("$.totalElements").value(1));
 		mockMvc.perform(put("/api/videos/" + id)
 						.header("Authorization", bearer(token))
 						.contentType(MediaType.APPLICATION_JSON)

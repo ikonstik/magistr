@@ -1,9 +1,9 @@
 package com.contentflix.cms.comment;
 
-import java.util.List;
-
 import jakarta.validation.Valid;
 
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.contentflix.cms.common.PageResponse;
+import com.contentflix.cms.common.Pages;
 
 @RestController
 @RequestMapping("/api/comments")
@@ -27,21 +30,24 @@ public class CommentController {
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	public Comment create(@Valid @RequestBody CommentRequest request) {
-		return commentService.create(request);
+	public CommentResponse create(@Valid @RequestBody CommentRequest request) {
+		return CommentResponse.from(commentService.create(request));
 	}
 
 	@GetMapping
-	public List<Comment> byContent(
+	public PageResponse<CommentResponse> byContent(
 			@RequestParam Long contentId,
-			@RequestParam ContentType contentType) {
-		return commentService.byContent(contentId, contentType);
+			@RequestParam ContentType contentType,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size) {
+		Pageable pageable = Pages.of(page, size, Sort.by("createdAt"));
+		return Pages.map(commentService.byContent(contentId, contentType, pageable), CommentResponse::from);
 	}
 
 	@PostMapping("/{id}/replies")
 	@ResponseStatus(HttpStatus.CREATED)
-	public Comment addReply(@PathVariable String id, @Valid @RequestBody ReplyRequest request) {
-		return commentService.addReply(id, request);
+	public CommentResponse addReply(@PathVariable String id, @Valid @RequestBody ReplyRequest request) {
+		return CommentResponse.from(commentService.addReply(id, request));
 	}
 
 	@DeleteMapping("/{id}")

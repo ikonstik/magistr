@@ -2,17 +2,24 @@ package com.contentflix.cms.unit.podcast;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
 
+import org.springframework.data.domain.PageRequest;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.contentflix.cms.comment.CommentRemoval;
+import com.contentflix.cms.comment.ContentType;
 import com.contentflix.cms.content.entity.AudioEpisode;
 import com.contentflix.cms.content.entity.Podcast;
 import com.contentflix.cms.content.repos.AudioEpisodeRepository;
@@ -36,6 +43,9 @@ class PodcastServiceTest {
 	private CurrentUser currentUser;
 
 	@Mock
+	private CommentRemoval commentRemoval;
+
+	@Mock
 	private UserAccount owner;
 
 	@Mock
@@ -45,7 +55,7 @@ class PodcastServiceTest {
 
 	@BeforeEach
 	void setUp() {
-		podcastService = new PodcastService(podcasts, episodes, currentUser);
+		podcastService = new PodcastService(podcasts, episodes, currentUser, commentRemoval);
 	}
 
 	@Test
@@ -79,7 +89,7 @@ class PodcastServiceTest {
 	void episodesThrowsWhenPodcastIsMissing() {
 		when(podcasts.findById(4L)).thenReturn(Optional.empty());
 
-		assertThrows(ContentNotFoundException.class, () -> podcastService.episodes(4L));
+		assertThrows(ContentNotFoundException.class, () -> podcastService.episodes(4L, PageRequest.of(0, 20)));
 	}
 
 	@Test
@@ -92,6 +102,24 @@ class PodcastServiceTest {
 		when(currentUser.require()).thenReturn(other);
 
 		assertThrows(ContentAccessDeniedException.class, () -> podcastService.delete(1L));
+
+		verify(commentRemoval, never()).deleteForContent(1L, ContentType.PODCAST);
+		verify(podcasts, never()).delete(podcast);
+	}
+
+	@Test
+	void deleteRemovesCommentsBeforePodcast() {
+		Podcast existing = podcast();
+		existing.setOwner(owner);
+		when(podcasts.findById(1L)).thenReturn(Optional.of(existing));
+		when(owner.getId()).thenReturn(1L);
+		when(currentUser.require()).thenReturn(owner);
+
+		podcastService.delete(1L);
+
+		InOrder order = inOrder(commentRemoval, podcasts);
+		order.verify(commentRemoval).deleteForContent(1L, ContentType.PODCAST);
+		order.verify(podcasts).delete(existing);
 	}
 
 	@Test

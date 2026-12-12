@@ -1,10 +1,12 @@
 package com.contentflix.cms.content.service;
 
-import java.util.List;
-
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.contentflix.cms.comment.CommentRemoval;
+import com.contentflix.cms.comment.ContentType;
 import com.contentflix.cms.content.entity.Article;
 import com.contentflix.cms.content.repos.ArticleRepository;
 import com.contentflix.cms.user.entity.UserAccount;
@@ -16,10 +18,12 @@ public class ArticleService {
 
 	private final ArticleRepository articleRepository;
 	private final CurrentUser currentUser;
+	private final CommentRemoval commentRemoval;
 
-	public ArticleService(ArticleRepository articleRepository, CurrentUser currentUser) {
+	public ArticleService(ArticleRepository articleRepository, CurrentUser currentUser, CommentRemoval commentRemoval) {
 		this.articleRepository = articleRepository;
 		this.currentUser = currentUser;
+		this.commentRemoval = commentRemoval;
 	}
 
 	@Transactional
@@ -37,12 +41,12 @@ public class ArticleService {
 		return get(id).getOwner().getId();
 	}
 
-	public List<Article> all() {
-		return articleRepository.findAll();
+	public Page<Article> all(Pageable pageable) {
+		return articleRepository.findAll(pageable);
 	}
 
-	public List<Article> byAuthor(String author) {
-		return articleRepository.findByAuthor(author);
+	public Page<Article> byAuthor(String author, Pageable pageable) {
+		return articleRepository.findByAuthor(author, pageable);
 	}
 
 	@Transactional
@@ -60,6 +64,7 @@ public class ArticleService {
 	public void delete(Long id) {
 		Article article = get(id);
 		requireOwner(article.getOwner());
+		commentRemoval.deleteForContent(id, ContentType.ARTICLE);
 		articleRepository.delete(article);
 	}
 

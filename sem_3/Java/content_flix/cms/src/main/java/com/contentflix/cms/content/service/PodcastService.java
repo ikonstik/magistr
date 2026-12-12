@@ -1,10 +1,12 @@
 package com.contentflix.cms.content.service;
 
-import java.util.List;
-
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.contentflix.cms.comment.CommentRemoval;
+import com.contentflix.cms.comment.ContentType;
 import com.contentflix.cms.content.entity.AudioEpisode;
 import com.contentflix.cms.content.entity.Podcast;
 import com.contentflix.cms.content.repos.AudioEpisodeRepository;
@@ -19,11 +21,17 @@ public class PodcastService {
 	private final PodcastRepository podcastRepository;
 	private final AudioEpisodeRepository audioEpisodeRepository;
 	private final CurrentUser currentUser;
+	private final CommentRemoval commentRemoval;
 
-	public PodcastService(PodcastRepository podcastRepository, AudioEpisodeRepository audioEpisodeRepository, CurrentUser currentUser) {
+	public PodcastService(
+			PodcastRepository podcastRepository,
+			AudioEpisodeRepository audioEpisodeRepository,
+			CurrentUser currentUser,
+			CommentRemoval commentRemoval) {
 		this.podcastRepository = podcastRepository;
 		this.audioEpisodeRepository = audioEpisodeRepository;
 		this.currentUser = currentUser;
+		this.commentRemoval = commentRemoval;
 	}
 
 	@Transactional
@@ -41,17 +49,17 @@ public class PodcastService {
 		return get(id).getOwner().getId();
 	}
 
-	public List<Podcast> all() {
-		return podcastRepository.findAll();
+	public Page<Podcast> all(Pageable pageable) {
+		return podcastRepository.findAll(pageable);
 	}
 
-	public List<Podcast> byAuthor(String author) {
-		return podcastRepository.findByAuthor(author);
+	public Page<Podcast> byAuthor(String author, Pageable pageable) {
+		return podcastRepository.findByAuthor(author, pageable);
 	}
 
-	public List<AudioEpisode> episodes(Long podcastId) {
+	public Page<AudioEpisode> episodes(Long podcastId, Pageable pageable) {
 		get(podcastId);
-		return audioEpisodeRepository.findByPodcastIdOrderByEpisodeNumberAsc(podcastId);
+		return audioEpisodeRepository.findByPodcastId(podcastId, pageable);
 	}
 
 	@Transactional
@@ -65,17 +73,19 @@ public class PodcastService {
 	}
 
 	@Transactional
-	public Podcast addEpisode(Long podcastId, AudioEpisode episode) {
+	public AudioEpisode addEpisode(Long podcastId, AudioEpisode episode) {
 		Podcast podcast = get(podcastId);
 		requireOwner(podcast.getOwner());
 		podcast.addEpisode(episode);
-		return podcastRepository.save(podcast);
+		podcastRepository.save(podcast);
+		return episode;
 	}
 
 	@Transactional
 	public void delete(Long id) {
 		Podcast podcast = get(id);
 		requireOwner(podcast.getOwner());
+		commentRemoval.deleteForContent(id, ContentType.PODCAST);
 		podcastRepository.delete(podcast);
 	}
 
