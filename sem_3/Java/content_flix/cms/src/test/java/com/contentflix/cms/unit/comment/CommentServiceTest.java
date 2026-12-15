@@ -20,7 +20,6 @@ import org.springframework.data.domain.Pageable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -137,41 +136,31 @@ class CommentServiceTest {
 		when(comments.findById("c1")).thenReturn(Optional.of(comment));
 		when(currentUser.id()).thenReturn(1L);
 		when(currentUser.username()).thenReturn("anna");
-		Reply stored = new Reply();
-		stored.setText("Согласен");
-		when(replies.findByCommentIdOrderByCreatedAtAsc("c1")).thenReturn(List.of(stored));
+		when(replies.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
-		Comment updated = commentService.addReply("c1", new com.contentflix.cms.comment.ReplyRequest("Согласен"));
+		Reply saved = commentService.addReply("c1", new com.contentflix.cms.comment.ReplyRequest("Согласен"));
 
-		ArgumentCaptor<Reply> captor = ArgumentCaptor.forClass(Reply.class);
-		verify(replies).save(captor.capture());
-		assertEquals("c1", captor.getValue().getCommentId());
-		assertEquals("Согласен", captor.getValue().getText());
-		assertEquals(1L, captor.getValue().getAuthorId());
-		assertEquals(1, updated.getReplies().size());
-		assertEquals("Согласен", updated.getReplies().get(0).getText());
+		assertEquals("c1", saved.getCommentId());
+		assertEquals("Согласен", saved.getText());
+		assertEquals(1L, saved.getAuthorId());
 		verify(comments, never()).save(any());
+		verify(replies, never()).findByCommentId(any(), any(Pageable.class));
 		assertEquals(0.0, meters.counter("comments.created").count());
 	}
 
 	@Test
-	void byContentAttachesRepliesFromTheirCollection() {
-		when(podcastService.get(3L)).thenReturn(new com.contentflix.cms.content.entity.Podcast());
-		Comment comment = storedComment();
-		comment.setContentId(3L);
-		comment.setContentType(ContentType.PODCAST);
+	void repliesAreReadAsAPage() {
+		when(comments.findById("c1")).thenReturn(Optional.of(storedComment()));
 		Pageable pageable = PageRequest.of(0, 20);
-		when(comments.findByContentIdAndContentType(3L, ContentType.PODCAST, pageable))
-				.thenReturn(new PageImpl<>(List.of(comment), pageable, 1));
 		Reply reply = new Reply();
 		reply.setCommentId("c1");
 		reply.setText("Согласен");
-		when(replies.findByCommentIdInOrderByCreatedAtAsc(List.of("c1"))).thenReturn(List.of(reply));
+		when(replies.findByCommentId("c1", pageable)).thenReturn(new PageImpl<>(List.of(reply), pageable, 1));
 
-		Page<Comment> found = commentService.byContent(3L, ContentType.PODCAST, pageable);
+		Page<Reply> found = commentService.replies("c1", pageable);
 
-		assertEquals(1, found.getContent().get(0).getReplies().size());
-		assertEquals("Согласен", found.getContent().get(0).getReplies().get(0).getText());
+		assertEquals(1, found.getContent().size());
+		assertEquals("Согласен", found.getContent().get(0).getText());
 	}
 
 	@Test

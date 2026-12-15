@@ -72,7 +72,11 @@ class CommentIntegrationTest extends IntegrationTestSupport {
 								{"text":"Согласен"}
 								"""))
 				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.replies[0].text").value("Согласен"));
+				.andExpect(jsonPath("$.text").value("Согласен"));
+		mockMvc.perform(get("/api/comments/" + commentId + "/replies"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[0].text").value("Согласен"))
+				.andExpect(jsonPath("$.totalElements").value(1));
 		mockMvc.perform(post("/api/comments")
 						.header("Authorization", bearer(authorToken))
 						.contentType(MediaType.APPLICATION_JSON)

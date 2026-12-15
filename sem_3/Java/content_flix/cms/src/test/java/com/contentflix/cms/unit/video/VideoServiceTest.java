@@ -85,7 +85,7 @@ class VideoServiceTest {
 	}
 
 	@Test
-	void deleteRemovesCommentsBeforeVideo() {
+	void deleteRemovesVideoBeforeSchedulingCommentCleanup() {
 		Video existing = video();
 		existing.setOwner(owner);
 		when(videos.findById(1L)).thenReturn(Optional.of(existing));
@@ -94,9 +94,9 @@ class VideoServiceTest {
 
 		videoService.delete(1L);
 
-		InOrder order = inOrder(commentRemoval, videos);
-		order.verify(commentRemoval).deleteForContent(1L, ContentType.VIDEO);
+		InOrder order = inOrder(videos, commentRemoval);
 		order.verify(videos).delete(existing);
+		order.verify(commentRemoval).deleteForContentAfterCommit(1L, ContentType.VIDEO);
 	}
 
 	@Test

@@ -44,10 +44,19 @@ public class CommentController {
 		return Pages.map(commentService.byContent(contentId, contentType, pageable), CommentResponse::from);
 	}
 
+	@GetMapping("/{id}/replies")
+	public PageResponse<ReplyResponse> replies(
+			@PathVariable String id,
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size) {
+		Pageable pageable = Pages.of(page, size, Sort.by("createdAt"));
+		return Pages.map(commentService.replies(id, pageable), ReplyResponse::from);
+	}
+
 	@PostMapping("/{id}/replies")
 	@ResponseStatus(HttpStatus.CREATED)
-	public CommentResponse addReply(@PathVariable String id, @Valid @RequestBody ReplyRequest request) {
-		return CommentResponse.from(commentService.addReply(id, request));
+	public ReplyResponse addReply(@PathVariable String id, @Valid @RequestBody ReplyRequest request) {
+		return ReplyResponse.from(commentService.addReply(id, request));
 	}
 
 	@DeleteMapping("/{id}")

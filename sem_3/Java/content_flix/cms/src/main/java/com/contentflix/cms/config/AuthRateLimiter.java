@@ -32,10 +32,11 @@ public class AuthRateLimiter {
 	public boolean allow(String key) {
 		String redisKey = KEY_PREFIX + key;
 		try {
-			Long count = redis.opsForValue().increment(redisKey);
-			if (count != null && count == 1L) {
-				redis.expire(redisKey, window);
+			Boolean created = redis.opsForValue().setIfAbsent(redisKey, "1", window);
+			if (Boolean.TRUE.equals(created)) {
+				return 1L <= limit;
 			}
+			Long count = redis.opsForValue().increment(redisKey);
 			return count != null && count <= limit;
 		} catch (DataAccessException exception) {
 			log.warn("Redis is unavailable, auth rate limit skipped");

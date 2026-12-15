@@ -86,8 +86,8 @@ public class VideoService {
 	public void delete(Long id) {
 		Video video = get(id);
 		requireOwner(video.getOwner());
-		commentRemoval.deleteForContent(id, ContentType.VIDEO);
 		videoRepository.delete(video);
+		commentRemoval.deleteForContentAfterCommit(id, ContentType.VIDEO);
 	}
 
 	private void requireOwner(UserAccount owner) {

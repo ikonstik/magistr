@@ -2,10 +2,8 @@ package com.contentflix.cms.comment;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -70,13 +68,11 @@ public class CommentService {
 
 	public Page<Comment> byContent(Long contentId, ContentType contentType, Pageable pageable) {
 		requireContent(contentId, contentType);
-		Page<Comment> found = comments.findByContentIdAndContentType(contentId, contentType, pageable);
-		attachReplies(found.getContent());
-		return found;
+		return comments.findByContentIdAndContentType(contentId, contentType, pageable);
 	}
 
-	public Comment addReply(String commentId, ReplyRequest request) {
-		Comment comment = get(commentId);
+	public Reply addReply(String commentId, ReplyRequest request) {
+		get(commentId);
 		Reply reply = new Reply();
 		reply.setId(UUID.randomUUID().toString());
 		reply.setCommentId(commentId);
@@ -84,9 +80,12 @@ public class CommentService {
 		reply.setAuthorUsername(currentUser.username());
 		reply.setText(request.text());
 		reply.setCreatedAt(Instant.now());
-		replies.save(reply);
-		comment.setReplies(new ArrayList<>(replies.findByCommentIdOrderByCreatedAtAsc(commentId)));
-		return comment;
+		return replies.save(reply);
+	}
+
+	public Page<Reply> replies(String commentId, Pageable pageable) {
+		get(commentId);
+		return replies.findByCommentId(commentId, pageable);
 	}
 
 	public void delete(String commentId) {
@@ -100,24 +99,6 @@ public class CommentService {
 		}
 		comments.delete(comment);
 		replies.deleteByCommentId(commentId);
-	}
-
-	private void attachReplies(List<Comment> found) {
-		if (found.isEmpty()) {
-			return;
-		}
-		List<String> ids = found.stream()
-				.map(Comment::getId)
-				.filter(id -> id != null && !id.isBlank())
-				.toList();
-		if (ids.isEmpty()) {
-			return;
-		}
-		Map<String, List<Reply>> byComment = replies.findByCommentIdInOrderByCreatedAtAsc(ids).stream()
-				.collect(Collectors.groupingBy(Reply::getCommentId));
-		for (Comment comment : found) {
-			comment.setReplies(new ArrayList<>(byComment.getOrDefault(comment.getId(), List.of())));
-		}
 	}
 
 	private Comment get(String commentId) {

@@ -64,8 +64,8 @@ public class ArticleService {
 	public void delete(Long id) {
 		Article article = get(id);
 		requireOwner(article.getOwner());
-		commentRemoval.deleteForContent(id, ContentType.ARTICLE);
 		articleRepository.delete(article);
+		commentRemoval.deleteForContentAfterCommit(id, ContentType.ARTICLE);
 	}
 
 	private void requireOwner(UserAccount owner) {

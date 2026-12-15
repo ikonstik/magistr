@@ -13,6 +13,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.contentflix.cms.comment.Comment;
 import com.contentflix.cms.comment.CommentRemoval;
@@ -41,6 +43,38 @@ class CommentRemovalTest {
 		InOrder order = inOrder(replies, comments);
 		order.verify(replies).deleteByCommentIdIn(List.of("c1"));
 		order.verify(comments).deleteAllById(List.of("c1"));
+	}
+
+	@Test
+	void deletesCommentsOnlyAfterCommit() {
+		when(comments.findByContentIdAndContentType(5L, ContentType.ARTICLE)).thenReturn(List.of());
+		CommentRemoval removal = new CommentRemoval(comments, replies);
+		TransactionSynchronizationManager.initSynchronization();
+		try {
+			removal.deleteForContentAfterCommit(5L, ContentType.ARTICLE);
+
+			verify(comments, never()).findByContentIdAndContentType(5L, ContentType.ARTICLE);
+
+			TransactionSynchronizationManager.getSynchronizations()
+					.forEach(TransactionSynchronization::afterCommit);
+
+			verify(comments).findByContentIdAndContentType(5L, ContentType.ARTICLE);
+		} finally {
+			TransactionSynchronizationManager.clearSynchronization();
+		}
+	}
+
+	@Test
+	void keepsCommentsWhenCommitDoesNotHappen() {
+		CommentRemoval removal = new CommentRemoval(comments, replies);
+		TransactionSynchronizationManager.initSynchronization();
+		try {
+			removal.deleteForContentAfterCommit(5L, ContentType.ARTICLE);
+
+			verify(comments, never()).findByContentIdAndContentType(5L, ContentType.ARTICLE);
+		} finally {
+			TransactionSynchronizationManager.clearSynchronization();
+		}
 	}
 
 	@Test

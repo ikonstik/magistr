@@ -3,6 +3,8 @@ package com.contentflix.cms.unit.auth;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -29,6 +31,9 @@ import jakarta.servlet.FilterChain;
 @ExtendWith(MockitoExtension.class)
 class AuthRateLimiterTest {
 
+	private static final String KEY = "auth:rate:203.0.113.8";
+	private static final Duration WINDOW = Duration.ofMinutes(1);
+
 	@Mock
 	private StringRedisTemplate redis;
 
@@ -40,43 +45,49 @@ class AuthRateLimiterTest {
 	@BeforeEach
 	void setUp() {
 		when(redis.opsForValue()).thenReturn(values);
-		limiter = new AuthRateLimiter(redis, 2, Duration.ofMinutes(1));
+		limiter = new AuthRateLimiter(redis, 2, WINDOW);
 	}
 
 	@Test
-	void incrementsSharedCounterAndExpiresNewKey() {
-		when(values.increment("auth:rate:203.0.113.8")).thenReturn(1L, 2L, 3L, 1L);
+	void createsCounterWithTtlInOneCommand() {
+		when(values.setIfAbsent(KEY, "1", WINDOW)).thenReturn(true);
+
+		assertTrue(limiter.allow("203.0.113.8"));
+
+		verify(values).setIfAbsent(KEY, "1", WINDOW);
+		verify(values, never()).increment(anyString());
+		verify(redis, never()).expire(anyString(), any(Duration.class));
+	}
+
+	@Test
+	void incrementsExistingCounterInsideTheSameWindow() {
+		when(values.setIfAbsent(KEY, "1", WINDOW)).thenReturn(true, false, false, true);
+		when(values.increment(KEY)).thenReturn(2L, 3L);
 
 		assertTrue(limiter.allow("203.0.113.8"));
 		assertTrue(limiter.allow("203.0.113.8"));
 		assertFalse(limiter.allow("203.0.113.8"));
 		assertTrue(limiter.allow("203.0.113.8"));
 
-		verify(redis, times(2)).expire("auth:rate:203.0.113.8", Duration.ofMinutes(1));
+		verify(values, times(2)).increment(KEY);
+		verify(redis, never()).expire(anyString(), any(Duration.class));
 	}
 
 	@Test
 	void allowsRequestWhenRedisIsDown() {
-		when(values.increment("auth:rate:203.0.113.8")).thenThrow(new RedisConnectionFailureException("down"));
+		when(values.setIfAbsent(KEY, "1", WINDOW)).thenThrow(new RedisConnectionFailureException("down"));
 
 		assertTrue(limiter.allow("203.0.113.8"));
 
-		verify(redis, never()).expire("auth:rate:203.0.113.8", Duration.ofMinutes(1));
-	}
-
-	@Test
-	void doesNotExpireKeyThatAlreadyExists() {
-		when(values.increment("auth:rate:203.0.113.8")).thenReturn(2L);
-
-		assertTrue(limiter.allow("203.0.113.8"));
-
-		verify(redis, never()).expire("auth:rate:203.0.113.8", Duration.ofMinutes(1));
+		verify(values, never()).increment(anyString());
+		verify(redis, never()).expire(anyString(), any(Duration.class));
 	}
 
 	@Test
 	void filterReturnsTooManyRequests() throws Exception {
-		when(values.increment("auth:rate:127.0.0.1")).thenReturn(1L, 2L);
-		AuthRateLimiter oneRequest = new AuthRateLimiter(redis, 1, Duration.ofMinutes(1));
+		when(values.setIfAbsent("auth:rate:127.0.0.1", "1", WINDOW)).thenReturn(true, false);
+		when(values.increment("auth:rate:127.0.0.1")).thenReturn(2L);
+		AuthRateLimiter oneRequest = new AuthRateLimiter(redis, 1, WINDOW);
 		AuthRateLimitFilter filter = new AuthRateLimitFilter(oneRequest);
 		FilterChain chain = (request, response) -> {};
 

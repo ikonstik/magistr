@@ -122,9 +122,9 @@ class ArticleServiceTest {
 
 		articleService.delete(1L);
 
-		InOrder order = inOrder(commentRemoval, articles);
-		order.verify(commentRemoval).deleteForContent(1L, ContentType.ARTICLE);
+		InOrder order = inOrder(articles, commentRemoval);
 		order.verify(articles).delete(existing);
+		order.verify(commentRemoval).deleteForContentAfterCommit(1L, ContentType.ARTICLE);
 	}
 
 	@Test
@@ -138,7 +138,7 @@ class ArticleServiceTest {
 
 		assertThrows(ContentAccessDeniedException.class, () -> articleService.delete(1L));
 
-		verify(commentRemoval, never()).deleteForContent(1L, ContentType.ARTICLE);
+		verify(commentRemoval, never()).deleteForContentAfterCommit(1L, ContentType.ARTICLE);
 		verify(articles, never()).delete(existing);
 	}
 

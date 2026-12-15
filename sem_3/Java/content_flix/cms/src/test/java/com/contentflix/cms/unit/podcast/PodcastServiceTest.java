@@ -103,12 +103,12 @@ class PodcastServiceTest {
 
 		assertThrows(ContentAccessDeniedException.class, () -> podcastService.delete(1L));
 
-		verify(commentRemoval, never()).deleteForContent(1L, ContentType.PODCAST);
+		verify(commentRemoval, never()).deleteForContentAfterCommit(1L, ContentType.PODCAST);
 		verify(podcasts, never()).delete(podcast);
 	}
 
 	@Test
-	void deleteRemovesCommentsBeforePodcast() {
+	void deleteRemovesPodcastBeforeSchedulingCommentCleanup() {
 		Podcast existing = podcast();
 		existing.setOwner(owner);
 		when(podcasts.findById(1L)).thenReturn(Optional.of(existing));
@@ -117,9 +117,9 @@ class PodcastServiceTest {
 
 		podcastService.delete(1L);
 
-		InOrder order = inOrder(commentRemoval, podcasts);
-		order.verify(commentRemoval).deleteForContent(1L, ContentType.PODCAST);
+		InOrder order = inOrder(podcasts, commentRemoval);
 		order.verify(podcasts).delete(existing);
+		order.verify(commentRemoval).deleteForContentAfterCommit(1L, ContentType.PODCAST);
 	}
 
 	@Test

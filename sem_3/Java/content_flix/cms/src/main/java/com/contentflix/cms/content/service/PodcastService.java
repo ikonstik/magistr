@@ -85,8 +85,8 @@ public class PodcastService {
 	public void delete(Long id) {
 		Podcast podcast = get(id);
 		requireOwner(podcast.getOwner());
-		commentRemoval.deleteForContent(id, ContentType.PODCAST);
 		podcastRepository.delete(podcast);
+		commentRemoval.deleteForContentAfterCommit(id, ContentType.PODCAST);
 	}
 
 	private void requireOwner(UserAccount owner) {
